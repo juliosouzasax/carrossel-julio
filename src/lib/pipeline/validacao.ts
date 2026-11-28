@@ -61,7 +61,7 @@ export function proximoEstiloDaCapa(capasEstilosRecentes: string[], semente = 0)
 
 // POST DE REFERÊNCIA (kind 'tarde', sai às 07h): a capa é SEMPRE o molde da Academia da Independência (estilo 'ironia': foto de página
 // inteira com pessoa, manchete branca em caixa alta na base). Decisão do Julio em 15/11/2026, depois de ver que o rodízio
-// mandava capa creme/só-texto para a tarde. O post das 12h continua no rodízio.
+// mandava capa creme/só-texto para a tarde. O post de notícia continua no padrão do dia.
 export const ESTILO_CAPA_TARDE: EstiloCapa = "ironia";
 export function estiloDaCapaDoPost(kind: string, capasEstilosRecentes: string[], semente = 0): EstiloCapa {
   return kind === "tarde" ? ESTILO_CAPA_TARDE : proximoEstiloDaCapa(capasEstilosRecentes, semente);

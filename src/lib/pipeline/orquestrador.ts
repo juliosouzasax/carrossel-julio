@@ -53,7 +53,7 @@ export function criarCtx(store: Store, blobs: Blobs, cfg: Config, agora: AgoraSP
 
 // ---------------------------------------------------------------------------------------------------
 // Janela de publicação (política de atraso): só publica entre o horário e o horário + janela.
-// Cada slot tem a sua grade: "dia" (12h) usa cfg.horarios; "tarde" (referência, 07h) usa cfg.tarde.horarios.
+// Cada slot tem a sua grade: "dia" (notícia, 19h) usa cfg.horarios; "tarde" (referência, 07h) usa cfg.tarde.horarios.
 export function horariosDe(cfg: Config, kind: Post["kind"]): Config["horarios"] {
   return kind === "tarde" ? cfg.tarde.horarios : cfg.horarios;
 }

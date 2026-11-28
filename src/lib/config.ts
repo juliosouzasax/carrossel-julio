@@ -21,15 +21,16 @@ export const ConfigSchema = z.object({
 
   horarios: z
     .object({
-      pesquisa: hhmm.default("09:00"),
-      roteiro: hhmm.default("09:30"),
-      prazo_revisao: hhmm.default("11:30"),
-      recheck: hhmm.default("11:45"),
-      publicacao: hhmm.default("12:00"),
+      // Post de NOTÍCIA (kind "dia"). Desde 28/11/2026 sai às 19h (Julio: "07h e 19h"); antes era 12h.
+      pesquisa: hhmm.default("16:00"),
+      roteiro: hhmm.default("16:30"),
+      prazo_revisao: hhmm.default("18:30"),
+      recheck: hhmm.default("18:45"),
+      publicacao: hhmm.default("19:00"),
     })
     .default({}),
   // Post de REFERÊNCIA (kind "tarde" no banco, por histórico): tema tirado do que está engajando nos perfis de referência.
-  // Desde 18/11/2026 sai às 07h (Julio: "o primeiro carrossel que era 18h vai sair 07h da manhã"); o de notícia segue às 12h.
+  // Desde 18/11/2026 sai às 07h (Julio: "o primeiro carrossel que era 18h vai sair 07h da manhã"); o de notícia saiu às 12h até 27/11 e às 19h desde 28/11/2026.
   // Nasce desligado.
   tarde: z
     .object({

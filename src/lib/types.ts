@@ -21,7 +21,7 @@ export type StatusPost =
   | "falhou"
   | "perdeu_janela";
 
-// dia = post das 12h (notícia do mundo); tarde = post de referência (07h desde 18/11/2026) (tema tirado do que engaja nos perfis de referência);
+// dia = post de notícia (19h desde 28/11/2026; era 12h); tarde = post de referência (07h desde 18/11/2026) (tema tirado do que engaja nos perfis de referência);
 // reserva = plano B pronto; teste = nunca publica.
 export type KindPost = "dia" | "tarde" | "reserva" | "teste";
 
@@ -279,7 +279,7 @@ export type ContaIG = {
 
 // Rótulo humano do slot no painel. O kind "tarde" ficou no banco por histórico; desde 18/11/2026 ele sai às 07h.
 export function rotuloDoKind(kind: Post["kind"], horarios?: { dia?: string; tarde?: string }): string {
-  if (kind === "dia") return `notícia · ${horarios?.dia ?? "12h"}`;
+  if (kind === "dia") return `notícia · ${horarios?.dia ?? "19h"}`;
   if (kind === "tarde") return `referência · ${horarios?.tarde ?? "07h"}`;
   return kind;
 }

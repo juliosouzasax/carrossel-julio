@@ -20,55 +20,55 @@ describe("horários e janela", () => {
     expect(agoraSP(new Date("2026-11-09T02:30:00Z")).data).toBe("2026-11-08"); // 23:30 de domingo em SP
   });
   it("estado da janela de publicação", async () => {
-    const cfg = await (await ctxEm(novoStore(), "12:00")).store.getConfig();
-    expect(estadoDaJanela(cfg, em("11:59"))).toBe("antes");
-    expect(estadoDaJanela(cfg, em("12:00"))).toBe("dentro");
-    expect(estadoDaJanela(cfg, em("12:30"))).toBe("dentro");
-    expect(estadoDaJanela(cfg, em("12:31"))).toBe("depois");
+    const cfg = await (await ctxEm(novoStore(), "19:00")).store.getConfig();
+    expect(estadoDaJanela(cfg, em("18:59"))).toBe("antes");
+    expect(estadoDaJanela(cfg, em("19:00"))).toBe("dentro");
+    expect(estadoDaJanela(cfg, em("19:30"))).toBe("dentro");
+    expect(estadoDaJanela(cfg, em("19:31"))).toBe("depois");
   });
 });
 
 describe("tick (agendador)", () => {
-  it("antes das 09:00 não cria o post do dia; às 09:00 cria UM só, mesmo com vários ciclos", async () => {
+  it("antes das 16:00 não cria o post do dia; às 16:00 cria UM só, mesmo com vários ciclos", async () => {
     const store = novoStore();
     await store.saveConfig({ ativo: true, modo_teste: false, modo: "automatico" });
     const chamadas: Record<string, number> = {};
     const passos = passosFalsos(chamadas);
-    await tick(store, new BlobsFalsos(), CONTA, { agora: em("08:59"), passos });
+    await tick(store, new BlobsFalsos(), CONTA, { agora: em("15:59"), passos });
     expect(await store.listarPosts({ kinds: ["dia"] })).toHaveLength(0);
-    for (let i = 0; i < 4; i++) await tick(store, new BlobsFalsos(), CONTA, { agora: em("09:00"), passos });
+    for (let i = 0; i < 4; i++) await tick(store, new BlobsFalsos(), CONTA, { agora: em("16:00"), passos });
     expect(await store.listarPosts({ kinds: ["dia"] })).toHaveLength(1);
     expect(chamadas.pesquisa).toBe(1);
   });
 
   it("desligado: não cria nada", async () => {
     const store = novoStore();
-    await tick(store, new BlobsFalsos(), CONTA, { agora: em("10:00"), passos: passosFalsos({}) });
+    await tick(store, new BlobsFalsos(), CONTA, { agora: em("17:00"), passos: passosFalsos({}) });
     expect(await store.listarPosts()).toHaveLength(0);
   });
 
   it("dia desmarcado nos dias ativos não cria post", async () => {
     const store = novoStore();
     await store.saveConfig({ ativo: true, dias_ativos: [2, 3] }); // segunda (1) fora
-    await tick(store, new BlobsFalsos(), CONTA, { agora: em("10:00"), passos: passosFalsos({}) });
+    await tick(store, new BlobsFalsos(), CONTA, { agora: em("17:00"), passos: passosFalsos({}) });
     expect(await store.listarPosts({ kinds: ["dia"] })).toHaveLength(0);
   });
 
-  it("segue o cronograma: pesquisa 09:00, roteiro só 09:30, publica só 12:00", async () => {
+  it("segue o cronograma: pesquisa 16:00, roteiro só 16:30, publica só 19:00", async () => {
     const store = novoStore();
     await store.saveConfig({ ativo: true, modo_teste: false, modo: "automatico" });
     const ch: Record<string, number> = {};
     const passos = passosFalsos(ch);
-    await tick(store, new BlobsFalsos(), CONTA, { agora: em("09:05"), passos });
+    await tick(store, new BlobsFalsos(), CONTA, { agora: em("16:05"), passos });
     expect(ch.pesquisa).toBe(1);
     expect(ch.roteiro ?? 0).toBe(0);
-    await tick(store, new BlobsFalsos(), CONTA, { agora: em("09:31"), passos });
+    await tick(store, new BlobsFalsos(), CONTA, { agora: em("16:31"), passos });
     expect(ch.roteiro).toBe(1);
     expect(ch.revisao).toBe(1);
-    await tick(store, new BlobsFalsos(), CONTA, { agora: em("11:46"), passos }); // checagem final liberada
+    await tick(store, new BlobsFalsos(), CONTA, { agora: em("18:46"), passos }); // checagem final liberada
     expect(ch.recheck).toBe(1);
     expect(ch.publicar ?? 0).toBe(0); // ainda não deu 12:00
-    await tick(store, new BlobsFalsos(), CONTA, { agora: em("12:00"), passos });
+    await tick(store, new BlobsFalsos(), CONTA, { agora: em("19:00"), passos });
     expect(ch.publicar).toBe(1);
   });
 });
@@ -76,7 +76,7 @@ describe("tick (agendador)", () => {
 describe("conteúdo reprovado nunca é publicado", () => {
   it("revisão reprova sempre → plano B (atemporal) → reprova de novo → suspenso, sem publicar", async () => {
     const store = novoStore();
-    const ctx = await ctxEm(store, "11:00");
+    const ctx = await ctxEm(store, "18:00");
     const ch: Record<string, number> = {};
     const passos = passosFalsos(ch, {
       revisao: async (c, post) => {
@@ -95,7 +95,7 @@ describe("conteúdo reprovado nunca é publicado", () => {
 
   it("checagem final diz que o assunto não vale mais → não publica e cai no plano B", async () => {
     const store = novoStore();
-    const ctx = await ctxEm(store, "11:50");
+    const ctx = await ctxEm(store, "18:50");
     const ch: Record<string, number> = {};
     const passos = passosFalsos(ch, { recheck: async () => ({ em: "", ainda_valido: false, houve_novo_desenvolvimento: true, resumo: "desmentido", fontes_novas: [] }) });
     const post = await postPronto(store, { status: "aprovado" });
@@ -108,7 +108,7 @@ describe("conteúdo reprovado nunca é publicado", () => {
   it("falha técnica da checagem final com política 'bloquear' → plano B; com 'publicar' → segue", async () => {
     for (const [politica, esperado] of [["bloquear", "atemporal"], ["publicar", "noticia"]] as const) {
       const store = novoStore();
-      const ctx = await ctxEm(store, "11:50", { conteudo: { se_recheck_falhar: politica } });
+      const ctx = await ctxEm(store, "18:50", { conteudo: { se_recheck_falhar: politica } });
       const passos = passosFalsos({}, { recheck: async () => { throw new Error("API fora do ar"); } });
       let post = await postPronto(store, { status: "aprovado", tentativas: { recheck: 2 } });
       post = (await avancar(ctx, post, { passos })).post;
@@ -121,7 +121,7 @@ describe("conteúdo reprovado nunca é publicado", () => {
 describe("modo manual", () => {
   it("para em 'aguardando_aprovacao' e só segue depois do OK", async () => {
     const store = novoStore();
-    const ctx = await ctxEm(store, "10:00", { modo: "manual" });
+    const ctx = await ctxEm(store, "17:00", { modo: "manual" });
     const ch: Record<string, number> = {};
     const passos = passosFalsos(ch);
     const { post } = await store.criarPost({ conta: CONTA, data: DATA, kind: "dia", status: "novo", modo: "manual" });
@@ -136,24 +136,24 @@ describe("modo manual", () => {
 describe("política de atraso", () => {
   it("passou da janela sem estar pronto → perdeu_janela, não publica", async () => {
     const store = novoStore();
-    const ctx = await ctxEm(store, "12:45");
+    const ctx = await ctxEm(store, "19:45");
     const ch: Record<string, number> = {};
     const post = await postPronto(store);
     const r = await avancar(ctx, post, { passos: passosFalsos(ch) });
     expect(r.post.status).toBe("perdeu_janela");
     expect(ch.publicar ?? 0).toBe(0);
   });
-  it("dentro da janela (12:20) ainda publica", async () => {
+  it("dentro da janela (19:20) ainda publica", async () => {
     const store = novoStore();
-    const ctx = await ctxEm(store, "12:20");
+    const ctx = await ctxEm(store, "19:20");
     const ch: Record<string, number> = {};
     const r = await avancar(ctx, await postPronto(store), { passos: passosFalsos(ch) });
     expect(ch.publicar).toBe(1);
     expect(r.acao).toMatch(/publicado/);
   });
-  it("antes das 12:00 espera", async () => {
+  it("antes das 19:00 espera", async () => {
     const store = novoStore();
-    const ctx = await ctxEm(store, "11:59");
+    const ctx = await ctxEm(store, "18:59");
     const ch: Record<string, number> = {};
     await avancar(ctx, await postPronto(store), { passos: passosFalsos(ch) });
     expect(ch.publicar ?? 0).toBe(0);
@@ -163,7 +163,7 @@ describe("política de atraso", () => {
     await store.saveConfig({ ativo: true, modo_teste: false });
     const ontem = await store.criarPost({ conta: CONTA, data: "2026-11-08", kind: "dia", status: "pronto", modo: "automatico" });
     const ch: Record<string, number> = {};
-    await tick(store, new BlobsFalsos(), CONTA, { agora: em("09:00"), passos: passosFalsos(ch) });
+    await tick(store, new BlobsFalsos(), CONTA, { agora: em("16:00"), passos: passosFalsos(ch) });
     expect((await store.getPost(ontem.post.id))!.status).toBe("perdeu_janela");
     expect(ch.publicar ?? 0).toBe(0);
   });
@@ -172,7 +172,7 @@ describe("política de atraso", () => {
 describe("falhas de API e plano B", () => {
   it("erro numa etapa: conta tentativa, agenda nova tentativa com espera e não repete imediatamente", async () => {
     const store = novoStore();
-    const ctx = await ctxEm(store, "09:10");
+    const ctx = await ctxEm(store, "16:10");
     const ch: Record<string, number> = {};
     const passos = passosFalsos(ch, { pesquisa: async () => { ch.pesquisa = (ch.pesquisa ?? 0) + 1; throw new Error("OpenAI 500"); } });
     const { post } = await store.criarPost({ conta: CONTA, data: DATA, kind: "dia", status: "novo", modo: "automatico" });
@@ -186,7 +186,7 @@ describe("falhas de API e plano B", () => {
 
   it("estourou o limite de custo: não gasta mais, não derruba o post", async () => {
     const store = novoStore();
-    const ctx = await ctxEm(store, "09:10");
+    const ctx = await ctxEm(store, "16:10");
     const passos = passosFalsos({}, { pesquisa: async () => { throw new OrcamentoEstourado("limite diário"); } });
     const { post } = await store.criarPost({ conta: CONTA, data: DATA, kind: "dia", status: "novo", modo: "automatico" });
     const r = await avancar(ctx, post, { passos });
@@ -196,7 +196,7 @@ describe("falhas de API e plano B", () => {
 
   it("pesquisa sem pauta: adota o post reserva pronto (e o marca como usado)", async () => {
     const store = novoStore();
-    const ctx = await ctxEm(store, "09:10");
+    const ctx = await ctxEm(store, "16:10");
     const r = roteiroFalso();
     const reserva = (await store.criarPost({ conta: CONTA, data: "2026-11-01", kind: "reserva", status: "aprovado", modo: "automatico", tipo_pauta: "atemporal", pauta: pautaFalsa("Reserva"), roteiro: r, slides: r.slides, legenda: r.legenda })).post;
     const passos = passosFalsos({}, { pesquisa: async () => ({ tipo: "sem_pauta" as const, motivo: "nada passou nos critérios" }) });
@@ -209,7 +209,7 @@ describe("falhas de API e plano B", () => {
 
   it("pesquisa sem pauta e sem reserva: usa tema atemporal (nunca como notícia)", async () => {
     const store = novoStore();
-    const ctx = await ctxEm(store, "09:10");
+    const ctx = await ctxEm(store, "16:10");
     const passos = passosFalsos({}, { pesquisa: async () => ({ tipo: "sem_pauta" as const, motivo: "sem fontes" }) });
     const { post } = await store.criarPost({ conta: CONTA, data: DATA, kind: "dia", status: "novo", modo: "automatico" });
     const res = await avancar(ctx, post, { passos });
@@ -222,7 +222,7 @@ describe("falhas de API e plano B", () => {
 describe("ações do painel", () => {
   it("pausar impede avanço; retomar libera; cancelar encerra", async () => {
     const store = novoStore();
-    const ctx = await ctxEm(store, "10:00");
+    const ctx = await ctxEm(store, "17:00");
     const { post } = await store.criarPost({ conta: CONTA, data: DATA, kind: "dia", status: "pesquisado", modo: "automatico", pauta: pautaFalsa() });
     await executarAcao(store, ctx.blobs, CONTA, post.id, { tipo: "pausar" });
     const ch: Record<string, number> = {};
@@ -249,7 +249,7 @@ describe("post de referência (slot tarde, 07h)", () => {
     expect(await store.listarPosts({ kinds: ["tarde"] })).toHaveLength(0);
   });
 
-  it("ligado: nasce às 04:00 (um só), pesquisa pelas referências, roteiro só 04:30, publica só 07:00; o das 12h não é afetado", async () => {
+  it("ligado: nasce às 04:00 (um só), pesquisa pelas referências, roteiro só 04:30, publica só 07:00; o de notícia não é afetado", async () => {
     const store = novoStore();
     await store.saveConfig({ ativo: true, modo_teste: false, modo: "automatico", tarde: { ativo: true } });
     const ch: Record<string, number> = {};
@@ -269,7 +269,7 @@ describe("post de referência (slot tarde, 07h)", () => {
     await tick(store, new BlobsFalsos(), CONTA, { agora: em("06:45"), passos });
     t = (await store.listarPosts({ kinds: ["tarde"] }))[0];
     expect(t.status).toBe("pronto");
-    const publicadosAntes = ch.publicar ?? 0; // o post das 12h já pode ter publicado neste store
+    const publicadosAntes = ch.publicar ?? 0; // o post de notícia já pode ter publicado neste store
     await tick(store, new BlobsFalsos(), CONTA, { agora: em("06:59"), passos });
     expect(ch.publicar ?? 0).toBe(publicadosAntes); // 06:59: ainda não publica
     await tick(store, new BlobsFalsos(), CONTA, { agora: em("07:00"), passos });
