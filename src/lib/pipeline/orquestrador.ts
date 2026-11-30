@@ -54,6 +54,19 @@ export function criarCtx(store: Store, blobs: Blobs, cfg: Config, agora: AgoraSP
 // ---------------------------------------------------------------------------------------------------
 // Janela de publicação (política de atraso): só publica entre o horário e o horário + janela.
 // Cada slot tem a sua grade: "dia" (notícia, 19h) usa cfg.horarios; "tarde" (referência, 07h) usa cfg.tarde.horarios.
+// Qual post sai em cada data. Com ciclo_dias = 1: os dois todo dia (null = "os dois").
+// Com ciclo_dias = N: um post a cada N dias, alternando notícia ("dia") e referência ("tarde").
+// Âncora: 30/11/2026 é dia de notícia. Mesma data sempre dá o mesmo resultado (independe de quando o cron roda).
+const ANCORA_CICLO = Math.round(Date.UTC(2026, 10, 30) / 86400000);
+export function tipoDoPostDoDia(cfg: Pick<Config, "ciclo_dias">, data: string): "dia" | "tarde" | "ambos" | null {
+  if (cfg.ciclo_dias <= 1) return "ambos";
+  const [y, m, d] = data.split("-").map(Number);
+  const idx = Math.round(Date.UTC(y, m - 1, d) / 86400000) - ANCORA_CICLO;
+  if (((idx % cfg.ciclo_dias) + cfg.ciclo_dias) % cfg.ciclo_dias !== 0) return null;
+  const n = Math.floor(idx / cfg.ciclo_dias);
+  return ((n % 2) + 2) % 2 === 0 ? "dia" : "tarde";
+}
+
 export function horariosDe(cfg: Config, kind: Post["kind"]): Config["horarios"] {
   return kind === "tarde" ? cfg.tarde.horarios : cfg.horarios;
 }
@@ -307,13 +320,15 @@ export async function tick(store: Store, blobs: Blobs, conta: string, op: Opcoes
     const antigos = await store.listarPosts({ ate: desde, kinds: ["dia", "tarde"], limite: 20 });
     for (const p of antigos) if (p.data < agora.data && !ehTerminal(p) && p.status !== "publicando") await marcar(ctx, p, "perdeu_janela", "Dia encerrado sem publicação.", "erro");
 
+    // Cadência: com ciclo_dias > 1 só um tipo de post por ciclo (ver tipoDoPostDoDia).
+    const tipoHoje = tipoDoPostDoDia(cfg, agora.data);
     // Cria o post do dia quando chegar a hora da pesquisa.
-    if (cfg.dias_ativos.includes(agora.diaDaSemana) && agora.minutos >= minutosDe(cfg.horarios.pesquisa)) {
+    if (tipoHoje !== "tarde" && cfg.dias_ativos.includes(agora.diaDaSemana) && agora.minutos >= minutosDe(cfg.horarios.pesquisa)) {
       const { post: criado, criado: novo } = await store.criarPost({ conta, data: agora.data, kind: "dia", status: "novo", modo: cfg.modo });
       if (novo) await logar(ctx, criado, "orquestrador", "info", `Post do dia ${agora.data} criado.`);
     }
     // E o post de referência (kind "tarde", hoje às 07h), quando ligado, na hora da pesquisa dele.
-    if (cfg.tarde.ativo && cfg.dias_ativos.includes(agora.diaDaSemana) && agora.minutos >= minutosDe(cfg.tarde.horarios.pesquisa)) {
+    if (tipoHoje !== "dia" && cfg.tarde.ativo && cfg.dias_ativos.includes(agora.diaDaSemana) && agora.minutos >= minutosDe(cfg.tarde.horarios.pesquisa)) {
       const { post: criado, criado: novo } = await store.criarPost({ conta, data: agora.data, kind: "tarde", status: "novo", modo: cfg.modo, tipo_pauta: "referencia" });
       if (novo) await logar(ctx, criado, "orquestrador", "info", `Post de referência das ${cfg.tarde.horarios.publicacao} de ${agora.data} criado.`);
     }

@@ -52,6 +52,9 @@ export const ConfigSchema = z.object({
   // Política para atraso: só publica até N minutos depois do horário. Passou disso, registra e avisa no painel.
   janela_publicacao_min: z.number().int().min(0).max(240).default(30),
   dias_ativos: z.array(z.number().int().min(0).max(6)).default([0, 1, 2, 3, 4, 5, 6]),
+  // Cadência: 1 = todo dia dos dois tipos (como era); 2 = um post a cada 2 dias, alternando notícia e referência
+  // (Julio, 29/11/2026: "1 a cada 2 dias, se revezando, os temas... vou diminuir bem as postagens").
+  ciclo_dias: z.number().int().min(1).max(7).default(1),
 
   modelos: z
     .object({
